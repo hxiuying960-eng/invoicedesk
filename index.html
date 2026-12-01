@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>票据快整 InvoiceDesk — 年底数电发票纯本地查重·抬头校验·批量重命名·二合一打印与报销单生成器</title>
+  <meta name="description" content="100% 纯浏览器本地运行的电子发票整理神器：支持数电发票 PDF/XML 解析、重复报销自动拦截、公司税号核验、一页两张省纸合拼打印与标准 Excel 报销台账导出。" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-seal">票整</div>
+        <div>
+          <h1 class="brand-title">
+            票据快整 InvoiceDesk
+            <span class="privacy-pill">🔒 100% 本地离线引擎 · 零服务器上传</span>
+          </h1>
+          <p class="brand-sub">专为年底扎堆报销打造：拖入 PDF / XML 数电发票 → 自动查重验税号 → 导出财务 Excel + A4 二合一打印版</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="demoBtn" class="btn-secondary">✨ 一键加载 5 张演示发票</button>
+        <button id="openSupportBtn" class="btn-warm">❤️ 赞赏支持作者续费 AI</button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status-banner tone-info" hidden></div>
+
+    <section class="grid-two">
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">① 拖入电子发票（支持批量选入数十张 PDF / 数电 XML）</h2>
+          <button id="clearAllBtn" class="btn-secondary" style="padding:4px 10px;font-size:12.5px;">清空列表</button>
+        </div>
+        <div id="dropZone" class="drop-zone">
+          <div class="drop-icon">📄</div>
+          <div class="drop-main">点击选择发票文件，或直接将文件夹内的 PDF / XML 拖拽到这里</div>
+          <div class="drop-hint">所有税号、金额与行程均在您本机内存计算，断网亦可正常使用，绝无财务隐私泄露风险</div>
+          <input id="fileInput" type="file" accept=".pdf,.xml" multiple hidden />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">② 报销抬头与税号防错核验（自动标红填错税号的废票）</h2>
+          <button id="fillFromFirstBtn" class="btn-secondary" style="padding:4px 10px;font-size:12.5px;">从首张发票提取</button>
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="buyerNameInput">本公司标准名称（选填）</label>
+            <input id="buyerNameInput" type="text" placeholder="例：星辰智算科技（上海）有限公司" />
+          </div>
+          <div class="form-field">
+            <label for="buyerTaxInput">本公司纳税人识别号（选填）</label>
+            <input id="buyerTaxInput" class="mono" type="text" placeholder="例：91310115MA1K88990X" />
+          </div>
+          <div class="form-field">
+            <label for="reimburserInput">报销人姓名（写入台账）</label>
+            <input id="reimburserInput" type="text" placeholder="选填，显示在 Excel 汇总行" />
+          </div>
+          <div class="form-field">
+            <label for="deptInput">所属部门 / 项目号</label>
+            <input id="deptInput" type="text" placeholder="选填，如：研发部 / 课题2026" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">有效报销张数</div>
+        <div id="statCount" class="stat-value">0 张</div>
+        <div class="stat-sub">已按下方去重开关实时计算</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">有效价税合计总额</div>
+        <div id="statTotal" class="stat-value price">¥0.00</div>
+        <div class="stat-sub">可直接填入报销封面总金额</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">可统计税额合计</div>
+        <div id="statTax" class="stat-value">¥0.00</div>
+        <div class="stat-sub">自动拆分不含税金额与税额</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">风险拦截提醒</div>
+        <div id="statAlerts" class="stat-value alert">0 项</div>
+        <div id="statAlertsSub" class="stat-sub">重复 0 张 · 抬头/税号异常 0 张</div>
+      </div>
+    </section>
+
+    <section class="card export-bar">
+      <div class="rename-box">
+        <select id="patternPreset" class="toolbar-select" style="width:auto;">
+          <option value="{date}_{category}_{seller}_{total}元_{no6}">命名预设：日期_类别_销方_金额_票号后6位</option>
+          <option value="{index}_{date}_{category}_{total}元_{seller}">命名预设：序号_日期_类别_金额_销方</option>
+          <option value="{buyer}_{date}_{no}_{total}元">命名预设：购方_日期_完整票号_金额</option>
+        </select>
+        <input id="patternCustom" class="toolbar-input mono" style="max-width:300px;" value="{date}_{category}_{seller}_{total}元_{no6}" />
+        <label style="font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input id="excludeDupCheckbox" type="checkbox" checked />
+          导出时自动剔除重复发票
+        </label>
+        <div class="rename-preview">重命名实时预览：<code id="renamePreviewText">2026-12-01_交通出行_滴滴出行科技有限公司_86.00元_920311.pdf</code></div>
+      </div>
+
+      <div class="export-btns">
+        <button id="exportExcelBtn" class="btn-primary" disabled>📊 导出财务报销单 (.xlsx)</button>
+        <button id="exportPdfBtn" class="btn-primary" disabled>🖨️ 合成 A4 一页两张打印 (.pdf)</button>
+        <button id="exportZipBtn" class="btn-secondary" disabled>📦 批量重命名打包 (.zip)</button>
+      </div>
+    </section>
+
+    <section class="card table-card">
+      <div class="table-header">
+        <h2 class="card-title">③ 发票核验与明细编辑台（点击任意单元格可直接手工修正）</h2>
+        <span style="font-size:12px;color:var(--muted);">支持数电发票 20 位票号、传统增值税发票及标准电子发票 XML</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-center">#</th>
+              <th>核验状态</th>
+              <th>开票日期</th>
+              <th>自动归类</th>
+              <th>发票号码</th>
+              <th>销售方名称</th>
+              <th>购买方名称与税号</th>
+              <th style="text-align:right;">价税合计(元)</th>
+              <th class="col-center">移除</th>
+            </tr>
+          </thead>
+          <tbody id="invoiceTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer">
+      票据快整 InvoiceDesk · 开源纯本地财务提效工具 · 祝每一位年底报销的朋友一次过审，不贴歪一张票！
+    </footer>
+  </div>
+
+  <!-- 赞赏支持弹窗 -->
+  <div id="supportModal" class="modal-backdrop" hidden>
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:18px;">❤️ 感谢使用「票据快整 InvoiceDesk」</h3>
+        <button id="closeSupportBtn" class="btn-secondary" style="padding:4px 10px;">关闭</button>
+      </div>
+      <p style="font-size:13.5px;color:#334155;margin:12px 0;">
+        👋 <strong>开发者小记：</strong>最近因生病卧床休养，这款年底报销小工具由我的 AI 编程助手协助开发并免费开放。工具 100% 在您本地浏览器运行，无广告、不上传一张发票。如果它帮您省下了半小时算账贴票的时间，欢迎随手扫码支持一杯热姜茶（¥9.9 / ¥19.9），帮我续上下个月的 AI 订阅费！
+      </p>
+      <div class="qr-grid">
+        <div class="qr-slot">
+          <div style="font-weight:700;color:#16a34a;margin-bottom:6px;">微信赞赏码</div>
+          <img src="./assets/wechat-qr.png" alt="微信收款码" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />
+          <div class="qr-fallback" style="display:none;">将您的微信收款码命名为<br/><code>assets/wechat-qr.png</code><br/>放入同目录即可自动显示</div>
+        </div>
+        <div class="qr-slot">
+          <div style="font-weight:700;color:#2563eb;margin-bottom:6px;">支付宝收款码</div>
+          <img src="./assets/alipay-qr.png" alt="支付宝收款码" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />
+          <div class="qr-fallback" style="display:none;">将您的支付宝收款码命名为<br/><code>assets/alipay-qr.png</code><br/>放入同目录即可自动显示</div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#64748b;text-align:center;">
+        健康顺遂，年底报销秒批到账！
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.bundle.js"></script>
+</body>
+</html>
